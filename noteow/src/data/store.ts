@@ -1,0 +1,92 @@
+import { create } from 'zustand'
+import type { Item, SpaceName } from '../lib/types'
+import { storage } from './storage'
+import { seedItems } from './seed'
+import { normalize } from '../lib/normalize'
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()))
+const stamp = () => new Date().toISOString()
+
+interface State {
+  items: Item[]
+  ready: boolean
+  saveError?: string
+  init(): Promise<void>
+  lastDeleted?: Item
+  add(p: Partial<Item> & { title: string }): Item
+  update(id: string, patch: Partial<Item>): void
+  remove(id: string): void
+  undoRemove(): void
+  togglePin(id: string): void
+  toggleDone(id: string): void
+  setSpace(id: string, space: SpaceName): void
+  clearSamples(): void
+  /** True while changes from another device are being put in, so they do not start a new sync. */
+  receiving?: boolean
+  receive(items: Item[]): void
+  search(q: string): Item[]
+}
+
+export const useStore = create<State>((set, get) => {
+  const fail = (e: unknown) => set({ saveError: String(e) })
+  const commit = (items: Item[], changed: Item[], extra: Partial<State> = {}) => {
+    set({ items, ...extra })
+    storage.upsert(changed).then(() => get().saveError && set({ saveError: undefined })).catch(fail)
+  }
+  return {
+    items: [],
+    ready: false,
+    async init() {
+      try {
+        const { items, seeded } = await storage.load()
+        if (seeded) return set({ items, ready: true })
+        const seed = seedItems()
+        await storage.upsert(seed); await storage.markSeeded()
+        set({ items: seed, ready: true })
+      } catch (e) { set({ ready: true, saveError: String(e) }) }
+    },
+    add(p) {
+      const now = stamp()
+      const item: Item = { id: uid(), type: 'note', body: '', space: 'Studies', pinned: false, tags: [], createdAt: now, updatedAt: now, ...p }
+      commit([item, ...get().items], [item])
+      return item
+    },
+    update(id, patch) {
+      const next = { ...get().items.find(i => i.id === id)!, ...patch, updatedAt: stamp() }
+      if (!next.id) return
+      commit(get().items.map(i => (i.id === id ? next : i)), [next])
+    },
+    remove(id) {
+      const it = get().items.find(i => i.id === id); if (!it) return
+      const next = { ...it, deletedAt: stamp() }
+      commit(get().items.map(i => (i.id === id ? next : i)), [next], { lastDeleted: it })
+    },
+    undoRemove() {
+      const it = get().lastDeleted; if (!it) return
+      const next: Item = { ...it, deletedAt: undefined }
+      commit(get().items.map(i => (i.id === it.id ? next : i)), [next], { lastDeleted: undefined })
+    },
+    togglePin(id) { const it = get().items.find(i => i.id === id); if (it) get().update(id, { pinned: !it.pinned }) },
+    toggleDone(id) { const it = get().items.find(i => i.id === id); if (it) get().update(id, { done: !it.done }) },
+    setSpace(id, space) { get().update(id, { space }) },
+    clearSamples() {
+      const ids = get().items.filter(i => i.id.startsWith('seed-')).map(i => i.id)
+      set({ items: get().items.filter(i => !i.id.startsWith('seed-')) })
+      storage.remove(ids).catch(fail)
+    },
+    receive(changed) {
+      if (!changed.length) return
+      const map = new Map(get().items.map(i => [i.id, i]))
+      // Already saved by Rust. If you typed since, your newer text stays and goes out next round.
+      changed.forEach(i => { if ((map.get(i.id)?.updatedAt ?? '') <= i.updatedAt) map.set(i.id, i) })
+      set({ items: [...map.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), receiving: true })
+      set({ receiving: false })
+    },
+    search(q) {
+      const n = normalize(q.trim()); if (!n) return []
+      return get().items.filter(i => !i.deletedAt && normalize(`${i.title} ${i.body} ${i.tags.join(' ')}`).includes(n)).slice(0, 8)
+    },
+  }
+})
+
+export const liveItems = (items: Item[]) => items.filter(i => !i.deletedAt)

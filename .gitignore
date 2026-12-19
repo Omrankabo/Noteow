@@ -1,0 +1,14 @@
+*.log
+.impeccable/
+.claude/
+node_modules/
+dist/
+target/
+noteow/src-tauri/gen/
+
+# Never commit keys or local data
+client_secret*.json
+*.db
+*.db-shm
+*.db-wal
+.env*

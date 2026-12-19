@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict'
+import { money, nextNumber, parseMoney, statusOf, totals } from '../src/lib/business.ts'
+const L = (qty, unitCents) => ({ id: 'x', desc: '', qty, unitCents })
+assert.deepEqual(totals({ lines: [L(3, 1999), L(1.5, 10000)], taxRate: 8.25 }), { subtotal: 20997, tax: 1732, total: 22729 })
+assert.deepEqual(totals({ lines: [], taxRate: 20 }), { subtotal: 0, tax: 0, total: 0 })
+assert.equal(totals({ lines: [L(1.005, 100000)], taxRate: 0 }).total, 100500)
+assert.equal(parseMoney('1,250.50', 'USD'), 125050)
+assert.equal(parseMoney('0.1', 'USD') + parseMoney('0.2', 'USD'), 30)
+assert.equal(parseMoney('12.345', 'JOD'), 12345)
+assert.equal(parseMoney('abc', 'USD'), null)
+assert.equal(parseMoney('', 'USD'), null)
+assert.equal(money(125050, 'USD'), '$1,250.50')
+assert.equal(nextNumber([], 2026), 'INV-2026-001')
+assert.equal(nextNumber([{ number: 'INV-2026-009' }, { number: 'INV-2025-040' }, { number: 'custom' }], 2026), 'INV-2026-010')
+assert.equal(statusOf({ status: 'sent', due: '2026-12-18' }, '2026-12-19'), 'overdue')
+assert.equal(statusOf({ status: 'sent', due: '2026-12-19' }, '2026-12-19'), 'sent')
+assert.equal(statusOf({ status: 'paid', due: '2020-01-01' }, '2026-12-19'), 'paid')
+console.log('business maths OK')
