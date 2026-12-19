@@ -30,7 +30,7 @@ export function Settings({ say }: { say: (m: string) => void }) {
       <section><h2>Data</h2>
         <div className="set-row"><span>Download a backup of everything</span><button className="btn" onClick={backup}>Download</button></div>
         {samples > 0 && <div className="set-row"><span>Remove the {samples} sample notes</span><button className="btn" onClick={() => { clear(); say('Sample notes removed.') }}>Remove</button></div>}</section>
-      <section><h2>Shortcuts</h2><dl className="keys"><dt>Capture</dt><dd>Ctrl Space</dd>{isDesktop && <><dt>Hold to talk, from any app</dt><dd>Ctrl Alt Space</dd></>}<dt>Search</dt><dd>Ctrl K</dd></dl></section>
+      <section><h2>Shortcuts</h2><dl className="keys"><dt>Capture</dt><dd>Ctrl Space</dd>{isDesktop && <><dt>Hold to talk, from any app</dt><dd>Ctrl Alt Space</dd></>}<dt>Search</dt><dd>Ctrl K</dd><dt>Link to a note, while writing</dt><dd>[[</dd><dt>Move a corkboard card</dt><dd>Drag, or arrow keys</dd></dl></section>
       <section><h2>Agents</h2><p>No agent connected. When you add one, it runs on this laptop.</p></section>
     </div>
   )

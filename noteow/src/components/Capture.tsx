@@ -3,6 +3,7 @@ import type { Picture, SpaceName } from '../lib/types'
 import { isDesktop } from '../data/storage'
 import { friendly, onVoice, voiceStart, voiceStop } from '../lib/voice'
 import { DuePicker, Modal, SpacePicker } from './form'
+import { LinkArea, type LinkAreaHandle } from './LinkArea'
 import { Pictures, useAddPictures } from './Pictures'
 import { Icon, dirProps } from './ui'
 
@@ -18,10 +19,10 @@ export function Capture({ space, onClose, onSave }: { space?: SpaceName; onClose
   const [d, setD] = useState<Draft>(() => (kept.body || kept.title || kept.images?.length ? kept : { ...blank(), space: space ?? kept.space }))
   const [phase, setPhase] = useState<'idle' | 'rec' | 'work'>('idle'), [level, setLevel] = useState(0), [err, setErr] = useState('')
   const now = useRef(d), rec = useRef(false)
-  const body = useRef<HTMLTextAreaElement>(null), title = useRef<HTMLInputElement>(null)
+  const body = useRef<LinkAreaHandle>(null), title = useRef<HTMLInputElement>(null)
   const put = (next: Draft) => { now.current = kept = next; setD(next) }
   const set = (p: Partial<Draft>) => put({ ...now.current, ...p })
-  useEffect(() => { const t = body.current; t?.focus(); t?.setSelectionRange(t.value.length, t.value.length) }, [])
+  useEffect(() => { body.current?.focus() }, [])
   useEffect(() => { const p = onVoice<number>('voice-level', setLevel); return () => { void p.then(f => f()) } }, [])
 
   const pics = useAddPictures(p => set({ images: [...now.current.images ?? [], ...p] }))
@@ -41,7 +42,7 @@ export function Capture({ space, onClose, onSave }: { space?: SpaceName; onClose
       <form onPaste={pics.onPaste} onSubmit={e => { e.preventDefault(); save() }} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } }}>
         <div className="cap-paper">
           {d.titled && <input ref={title} className="cap-title" value={d.title} placeholder="Title" aria-label="Title" {...dirProps(d.title)} onChange={e => set({ title: e.target.value })} onKeyDown={e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); body.current?.focus() } }} />}
-          <textarea ref={body} className="cap-body" value={d.body} placeholder="Write it down" aria-label="Note" {...dirProps(d.body)} onChange={e => set({ body: e.target.value })} />
+          <LinkArea ref={body} className="cap-body" value={d.body} placeholder="Write it down" space={d.space} onChange={body => set({ body })} />
           <Pictures value={d.images ?? []} onRemove={id => set({ images: d.images?.filter(p => p.id !== id) })} />
         </div>
         <SpacePicker value={d.space} onChange={s => set({ space: s })} />

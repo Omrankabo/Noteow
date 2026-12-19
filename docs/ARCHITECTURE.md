@@ -90,6 +90,17 @@ Pictures are files in `%APPDATA%\com.noteow.app\images`, copied to a `Noteow` fo
 
 System browser, PKCE, loopback redirect, scopes `openid email drive.file`. The Google ID token is exchanged for a Firebase one. Refresh tokens and the client secret are kept in Windows Credential Manager. Setup: `GOOGLE-SETUP.md`.
 
+## Links
+
+`src/lib/links.ts`. A link is plain text, `[[Note name]]` or `[[Note name|shown text]]`, so Obsidian can read it and it syncs with the note.
+
+- A note's link name is its title, or its first line when it has none. Two notes with one name become `Name` and `Name (2)`, oldest first.
+- One rule covers renames, deletes and undo: after names change, every link must still mean the same note. `keepLinks` rewrites the ones that would not. The editor calls it when you leave the title or text, not at every letter.
+- Links and backlinks are worked out in memory from the text. The `link` table in the schema is not used yet.
+- Known limit: if a note is renamed on one device while another, offline, adds a link to the old name, that link shows as missing after both sync.
+
+The Corkboard (`src/lib/board.ts`) shows linked notes only. Positions you drag are kept on that device and do not sync.
+
 ## Search
 
 SQLite FTS5 over title, body and transcript. SQLite's tokenizer does not strip Arabic marks, so the app normalises text itself (`src/lib/normalize.ts`: removes tashkeel and tatweel, folds alef/yaa/taa-marbuta) before writing to the `item_search` table, and normalises the query the same way. Tested in `db/check-schema.mjs`. Known limit: a prefix attached to a word (such as و before قهوة) is a different token, so searching قهوة will not find وقهوة.

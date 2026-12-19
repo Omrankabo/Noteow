@@ -4,22 +4,24 @@ import { startSync, useCloud } from './data/cloud'
 import { live, useBiz } from './data/business'
 import { Capture, addSpoken } from './components/Capture'
 import { Modal } from './components/form'
-import { Icon, dirProps, labelOf } from './components/ui'
+import { Icon, dirProps } from './components/ui'
 import { SPACES } from './lib/types'
 import { contactLabel, type Base } from './lib/business'
+import { labelOf } from './lib/links'
 import { longDate } from './lib/dates'
 import { todayKey, useHash } from './lib/hooks'
 import { friendly, onVoice, type Transcript } from './lib/voice'
 import { Today } from './pages/Today'
 import { Notes } from './pages/Notes'
 import { Editor } from './pages/Editor'
+import { Board } from './pages/Board'
 import { Calendar } from './pages/Calendar'
 import { Contacts, blankContact } from './pages/Contacts'
 import { Deals, blankDeal } from './pages/Deals'
 import { InvoiceEditor, Invoices } from './pages/Invoices'
 import { Settings } from './pages/Settings'
 
-const DESK = [['today', 'Today'], ['notes', 'Notes'], ['calendar', 'Calendar']] as const
+const DESK = [['today', 'Today'], ['notes', 'Notes'], ['calendar', 'Calendar'], ['board', 'Corkboard']] as const
 const BUSINESS = [['contacts', 'Contacts'], ['deals', 'Deals'], ['invoices', 'Invoices']] as const
 const PAGES = [...DESK, ...BUSINESS, ['settings', 'Settings']] as const
 type Act = { label: string; run: () => void }
@@ -102,7 +104,8 @@ export default function App() {
           <div className="view" key={page}>
             {page === 'today' && <Today go={go} menu={openMenu} />}
             {page === 'notes' && <Notes space={space} go={go} menu={openMenu} />}
-            {page === 'note' && <Editor key={arg} id={arg} />}
+            {page === 'note' && <Editor key={arg} id={arg} go={go} />}
+            {page === 'board' && <Board focus={arg} go={go} />}
             {page === 'calendar' && <Calendar go={go} />}
             {page === 'contacts' && <Contacts id={arg} go={go} say={say} />}
             {page === 'deals' && <Deals id={arg} go={go} say={say} />}

@@ -175,6 +175,34 @@ section:first-of-type > .month-h { margin-top: 4px; }
 .ed-title { font: 700 26px/1.35 var(--hand); }
 .ed-body { font: 20px/1.5 var(--hand); flex: 1; min-height: 280px; margin-top: 8px; field-sizing: content; }
 .ed-body.plain { font: 15px/1.7 var(--ui); }
+/* links */
+.link-area { display: grid; flex: 1; min-width: 0; }
+.link-area > .mirror, .link-area > textarea { grid-area: 1 / 1; white-space: pre-wrap; overflow-wrap: break-word; }
+.mirror { color: transparent; pointer-events: none; user-select: none; }
+.mirror mark { color: transparent; background: var(--violet-wash); border-radius: 3px; }
+.mirror mark.gone { background: none; box-shadow: inset 0 -1px 0 var(--line-strong); }
+.link-area > textarea { position: relative; overflow: hidden; }
+.cap-paper .link-area { max-height: 40vh; overflow: auto; }
+.menu.link-menu { width: 360px; max-width: calc(100vw - 16px); }
+.link-menu button { min-height: 36px; padding-block: 6px; }
+.link-menu bdi { font-weight: 600; }
+.link-menu button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.link-menu small { margin-inline-start: auto; }
+.link-menu [aria-selected="true"] { background: var(--violet-wash); }
+.editor aside .rows { margin-bottom: 8px; }
+.editor aside .rows small { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* corkboard */
+.cork { position: relative; margin-top: 4px; }
+.cork svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.cork path { fill: none; stroke: #9a83bf; stroke-width: 1.5; }
+.cork path.on { stroke: var(--violet); stroke-width: 2.5; }
+.cork-card { position: absolute; background: var(--c); border-radius: var(--r-paper); padding: 18px 12px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; touch-action: none; user-select: none; overflow: hidden; }
+.cork-card:hover, .cork-card:active { box-shadow: var(--lift); z-index: 1; }
+.cork-card span { font: 700 16px/1.3 var(--hand); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cork-card small { color: #4a434d; }
+.tack { position: absolute; top: 4px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--violet); }
+
 .checks { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
 .checks > div { display: flex; gap: 10px; align-items: center; }
 .tag-in { width: 120px; }
@@ -268,7 +296,7 @@ legend { margin-bottom: 4px; }
 .cap-paper { background: var(--field); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 4px; }
 .cap-paper:focus-within { border-color: var(--violet); }
 .cap-title { font: 700 20px/1.4 var(--hand); }
-.cap-body { font: 19px/1.45 var(--hand); min-height: 128px; max-height: 40vh; field-sizing: content; }
+.cap-body { font: 19px/1.45 var(--hand); min-height: 128px; field-sizing: content; }
 .palette .dialog-in { padding: 0; }
 .palette input { width: 100%; border: 0; outline: 0; background: none; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .palette ul { padding: 6px; }

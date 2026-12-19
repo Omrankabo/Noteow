@@ -1,12 +1,14 @@
 import type { Item } from '../lib/types'
 import { SPACES } from '../lib/types'
 import { Pic } from './Pictures'
+import { labelOf, plain } from '../lib/links'
 import { dueLabel, shortDate } from '../lib/dates'
 
 const IC: Record<string, string> = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   notes: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  board: '<rect x="3" y="4" width="7" height="6"/><rect x="14" y="14" width="7" height="6"/><path d="M10 7c5 0 7.5 2 7.5 7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/>',
   dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -34,7 +36,9 @@ export function Icon({ name }: { name: keyof typeof IC | string }) {
   return <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: IC[name] ?? '' }} />
 }
 export const colorOf = (space: string) => 'c-' + (SPACES.find(s => s.name === space)?.color ?? 'yellow')
-export const dirProps = (s: string) => (/[\u0600-\u06FF]/.test(s) ? { dir: 'rtl' as const, lang: 'ar' } : { dir: 'auto' as const })
+/** The language with more letters decides, so one Arabic name does not turn an English note around, or the reverse. */
+const mostlyArabic = (s: string) => { const ar = s.match(/[\u0620-\u064A]/g)?.length ?? 0; return ar > 0 && ar >= (s.match(/[a-z]/gi)?.length ?? 0) }
+export const dirProps = (s: string) => (mostlyArabic(s) ? { dir: 'rtl' as const, lang: 'ar' } : { dir: /[a-z]/i.test(s) ? 'ltr' as const : 'auto' as const })
 export const PinGlyph = () => (
   <svg viewBox="0 0 18 26" aria-hidden="true"><circle cx="9" cy="6" r="5" fill="currentColor" /><path d="M9 11v11M4 22h10" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" /></svg>
 )
@@ -43,10 +47,7 @@ export function Check({ done, label, onChange }: { done: boolean; label: string;
   return <button className="check" role="checkbox" aria-checked={done} aria-label={label} onClick={onChange}>{done && <Icon name="check" />}</button>
 }
 
-/** What to call a note that may have no title: its title, else the first line of its text. */
-export const labelOf = (it: Pick<Item, 'title' | 'body' | 'images'>) => it.title.trim() || it.body.split('\n').find(l => l.trim())?.replace(/^- \[[ xX]\] /, '').trim() || (it.images?.length ? 'Picture' : 'Empty note')
-
-const preview = (body: string) => body.replace(/^- \[x\] /gim, '☑ ').replace(/^- \[ \] /gm, '☐ ')
+const preview = (body: string) => plain(body).replace(/^- \[x\] /gim, '☑ ').replace(/^- \[ \] /gm, '☐ ')
 
 export function Card({ item, today, onOpen, onMenu }: { item: Item; today: string; onOpen: () => void; onMenu: (el: HTMLElement) => void }) {
   const label = labelOf(item)

@@ -1,7 +1,7 @@
 import type { Entry } from '../components/Timeline'
-import { labelOf } from '../components/ui'
 import { contactLabel, money, statusOf, totals } from '../lib/business'
 import { shortDate } from '../lib/dates'
+import { labelOf } from '../lib/links'
 import { todayKey } from '../lib/hooks'
 import { live, useBiz } from './business'
 import { useStore } from './store'

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { liveItems, useStore } from '../data/store'
-import { Card, Icon, colorOf, dirProps, labelOf } from '../components/ui'
+import { Card, Icon, colorOf, dirProps } from '../components/ui'
+import { labelOf } from '../lib/links'
 import type { Item } from '../lib/types'
 import { monthKey, monthLabel, shortDate } from '../lib/dates'
 import { todayKey } from '../lib/hooks'

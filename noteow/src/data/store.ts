@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Item, SpaceName } from '../lib/types'
 import { storage } from './storage'
 import { seedItems } from './seed'
+import { keepLinks } from '../lib/links'
 import { normalize } from '../lib/normalize'
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()))
@@ -16,6 +17,8 @@ interface State {
   add(p: Partial<Item> & { title: string }): Item
   update(id: string, patch: Partial<Item>): void
   remove(id: string): void
+  /** Call when a note has a new name. `was` is the note as it was before. */
+  relink(was: Item): void
   undoRemove(): void
   togglePin(id: string): void
   toggleDone(id: string): void
@@ -32,6 +35,12 @@ export const useStore = create<State>((set, get) => {
   const commit = (items: Item[], changed: Item[], extra: Partial<State> = {}) => {
     set({ items, ...extra })
     storage.upsert(changed).then(() => get().saveError && set({ saveError: undefined })).catch(fail)
+  }
+  // Also rewrites links, so that each one still means the same note after names moved.
+  const commitNames = (before: Item[], after: Item[], changed: Item[], extra: Partial<State> = {}) => {
+    const map = new Map(changed.map(i => [i.id, i])), now = stamp()
+    keepLinks(before, after).forEach(i => map.set(i.id, { ...i, updatedAt: now }))
+    if (map.size) commit(after.map(i => map.get(i.id) ?? i), [...map.values()], extra)
   }
   return {
     items: [],
@@ -59,19 +68,24 @@ export const useStore = create<State>((set, get) => {
     remove(id) {
       const it = get().items.find(i => i.id === id); if (!it) return
       const next = { ...it, deletedAt: stamp() }
-      commit(get().items.map(i => (i.id === id ? next : i)), [next], { lastDeleted: it })
+      commitNames(get().items, get().items.map(i => (i.id === id ? next : i)), [next], { lastDeleted: it })
+    },
+    relink(was) {
+      const items = get().items
+      commitNames(items.map(i => (i.id === was.id ? { ...i, title: was.title, body: was.body } : i)), items, [])
     },
     undoRemove() {
-      const it = get().lastDeleted; if (!it) return
+      const it = get().items.find(i => i.id === get().lastDeleted?.id); if (!it) return
       const next: Item = { ...it, deletedAt: undefined }
-      commit(get().items.map(i => (i.id === it.id ? next : i)), [next], { lastDeleted: undefined })
+      commitNames(get().items, get().items.map(i => (i.id === it.id ? next : i)), [next], { lastDeleted: undefined })
     },
     togglePin(id) { const it = get().items.find(i => i.id === id); if (it) get().update(id, { pinned: !it.pinned }) },
     toggleDone(id) { const it = get().items.find(i => i.id === id); if (it) get().update(id, { done: !it.done }) },
     setSpace(id, space) { get().update(id, { space }) },
     clearSamples() {
       const ids = get().items.filter(i => i.id.startsWith('seed-')).map(i => i.id)
-      set({ items: get().items.filter(i => !i.id.startsWith('seed-')) })
+      const before = get().items, after = before.filter(i => !i.id.startsWith('seed-'))
+      set({ items: after }); commitNames(before, after, [])
       storage.remove(ids).catch(fail)
     },
     receive(changed) {

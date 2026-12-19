@@ -1,24 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../data/store'
 import { DuePicker, SpacePicker } from '../components/form'
+import { LinkArea, LinkedText, type LinkAreaHandle } from '../components/LinkArea'
 import { Pictures, useAddPictures } from '../components/Pictures'
-import { Check, colorOf, dirProps } from '../components/ui'
+import { Check, Icon, colorOf, dirProps } from '../components/ui'
+import { indexOf, labelOf, parts, plain } from '../lib/links'
+import type { Item } from '../lib/types'
 
-export function Editor({ id }: { id: string }) {
-  const item = useStore(s => s.items.find(i => i.id === id && !i.deletedAt)), update = useStore(s => s.update)
-  const [tag, setTag] = useState(''), [plain, setPlain] = useState(false)
+export function Editor({ id, go }: { id: string; go: (h: string) => void }) {
+  const items = useStore(s => s.items), item = items.find(i => i.id === id && !i.deletedAt), update = useStore(s => s.update)
+  const [tag, setTag] = useState(''), [plainText, setPlain] = useState(false), area = useRef<LinkAreaHandle>(null)
   const pics = useAddPictures(p => { const it = useStore.getState().items.find(i => i.id === id); if (it) update(id, { images: [...it.images ?? [], ...p] }) })
+  // Links follow a new name once you finish typing it, not at every letter.
+  const named = useRef(item)
+  const rename = () => {
+    const now = useStore.getState().items.find(i => i.id === id), was = named.current
+    if (!now || !was || !(now.title.trim() || now.body.trim())) return
+    if (labelOf(now) !== labelOf(was)) useStore.getState().relink(was)
+    named.current = now
+  }
+  const finish = useRef(rename)
+  useEffect(() => { finish.current = rename })
+  useEffect(() => { const f = () => finish.current(); addEventListener('pagehide', f); return () => { removeEventListener('pagehide', f); f() } }, [])
   if (!item) return <p className="empty">This note was deleted.</p>
   const lines = item.body.split('\n'), checks = lines.map((l, i) => ({ l, i })).filter(x => /^- \[[ xX]\] /.test(x.l))
   const flip = (i: number) => update(id, { body: lines.map((l, k) => (k === i ? (l.startsWith('- [ ]') ? l.replace('[ ]', '[x]') : l.replace(/\[[xX]\]/, '[ ]')) : l)).join('\n') })
   const addTag = () => { const t = tag.trim().replace(/^#/, ''); if (t && !item.tags.includes(t)) update(id, { tags: [...item.tags, t] }); setTag('') }
+  const index = indexOf(items), out = index.out(id), into = index.into(id)
+  // The words around the link, so you can see why that note mentions this one.
+  const context = (from: Item) => {
+    const ps = parts(from.body), k = ps.findIndex(p => 'name' in p && index.find(p.name)?.id === id)
+    const before = ps.slice(0, k).map(p => p.text).join('').split('\n').pop()!.replace(/^- \[[ xX]\] /, ''), after = ps.slice(k).map(p => p.text).join('').split('\n')[0]
+    return (before.length > 30 ? '…' + before.slice(-30).replace(/^\S*\s/, '') : before) + after
+  }
   return (
     <div className="editor" onPaste={pics.onPaste}>
-      <article className={`paper ${colorOf(item.space)}`}>
+      <article className={`paper ${colorOf(item.space)}`} onBlur={rename}>
         <input className="ed-title" value={item.title} placeholder="Add a title" aria-label="Title" onChange={e => update(id, { title: e.target.value })} {...dirProps(item.title)} />
-        <textarea className={`ed-body ${plain ? 'plain' : ''}`} value={item.body} placeholder="Write here. Start a line with - [ ] for a checkbox." aria-label="Note" onChange={e => update(id, { body: e.target.value })} {...dirProps(item.body)} />
+        <LinkArea ref={area} className={`ed-body ${plainText ? 'plain' : ''}`} value={item.body} placeholder="Write here. Start a line with - [ ] for a checkbox." space={item.space} self={id} go={go} onChange={body => update(id, { body })} />
         <Pictures value={item.images ?? []} onRemove={p => update(id, { images: item.images?.filter(x => x.id !== p) })} />
-        {checks.length > 0 && <div className="checks">{checks.map(({ l, i }) => { const done = !l.startsWith('- [ ]'); return <div key={i}><Check done={done} label={l.slice(6)} onChange={() => flip(i)} /><span className={done ? 'done-text' : ''} {...dirProps(l)}>{l.slice(6)}</span></div> })}</div>}
+        {checks.length > 0 && <div className="checks">{checks.map(({ l, i }) => { const done = !l.startsWith('- [ ]'); return <div key={i}><Check done={done} label={plain(l.slice(6))} onChange={() => flip(i)} /><span className={done ? 'done-text' : ''} {...dirProps(l)}><LinkedText text={l.slice(6)} go={go} /></span></div> })}</div>}
       </article>
       <aside>
         <section><h2>Space</h2><SpacePicker value={item.space} onChange={s => update(id, { space: s })} /></section>
@@ -27,8 +48,14 @@ export function Editor({ id }: { id: string }) {
           {item.tags.map(t => <button key={t} className="opt" aria-label={`Remove tag ${t}`} title="Remove tag" onClick={() => update(id, { tags: item.tags.filter(x => x !== t) })}>#{t}</button>)}
           <input className="field tag-in" value={tag} placeholder="Add a tag" aria-label="Add a tag" onChange={e => setTag(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addTag() }} onBlur={addTag} />
         </div></section>
+        <section><h2>Links</h2>
+          {out.length > 0 && <ul className="rows">{out.map(i => <li key={i.id}><button onClick={() => go('note/' + i.id)}><span {...dirProps(labelOf(i))}>{labelOf(i)}</span></button></li>)}</ul>}
+          <div className="row"><button className="btn" title="Or type [[ in the note" onClick={() => area.current?.startLink()}><Icon name="plus" />Link a note</button>
+            {(out.length > 0 || into.length > 0) && <button className="btn" title="Show on corkboard" onClick={() => go('board/' + id)}><Icon name="board" />Corkboard</button>}</div>
+        </section>
+        {into.length > 0 && <section><h2>Linked from</h2><ul className="rows">{into.map(i => <li key={i.id}><button onClick={() => go('note/' + i.id)}><span {...dirProps(labelOf(i))}>{labelOf(i)}</span>{context(i) !== labelOf(i) && <small {...dirProps(context(i))}>{context(i)}</small>}</button></li>)}</ul></section>}
         {pics.button && <section><h2>Pictures</h2>{pics.button}{pics.error}</section>}
-        <section><h2>Text</h2><div className="seg" role="group" aria-label="Text style"><button aria-pressed={!plain} onClick={() => setPlain(false)}>Handwritten</button><button aria-pressed={plain} onClick={() => setPlain(true)}>Plain</button></div></section>
+        <section><h2>Text</h2><div className="seg" role="group" aria-label="Text style"><button aria-pressed={!plainText} onClick={() => setPlain(false)}>Handwritten</button><button aria-pressed={plainText} onClick={() => setPlain(true)}>Plain</button></div></section>
       </aside>
     </div>
   )

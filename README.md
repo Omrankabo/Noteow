@@ -8,6 +8,6 @@ npm install
 npm run tauri dev
 ```
 
-Tests: `cargo test --lib` in `noteow/src-tauri`, and `node db/check-schema.mjs` and `node db/check-business.mjs` in `noteow`.
+Tests: `cargo test --lib` in `noteow/src-tauri`, and `node db/check-schema.mjs`, `node db/check-business.mjs` and `node db/check-links.mjs` in `noteow`.
 
 What is built and what is next: [docs/STATUS.md](docs/STATUS.md). Turning on sync: [docs/GOOGLE-SETUP.md](docs/GOOGLE-SETUP.md).

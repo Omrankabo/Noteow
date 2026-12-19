@@ -26,6 +26,10 @@ Anything with a date, from either side, lands on Today and Calendar. Unfinished 
 - No small uppercase labels above headings, no number decoration, no gradients used as glow.
 - Hints live in button tooltips and in Settings, Shortcuts. Not in the interface.
 
+## Links and Corkboard
+
+A link in a note has a violet wash behind it; a link to a missing note has only a thin underline. Placing the cursor in a link offers to open it. On the Corkboard a small violet dot holds the string, because a pin already means "pinned to Today". Strings run behind the cards so they never cross text.
+
 ## Colour
 
 Desk `#eeece8`, rail `#e5e1de`, sheet `#faf8f4`, ink `#26212b`, secondary text `#5f5862`, violet `#62439a`, now line `#286547`, danger `#a83222`. Spaces: Studies `#fbe983`, Work `#f5c88a`, Personal `#bfe8a4`, Sales `#b3d8ee`.
