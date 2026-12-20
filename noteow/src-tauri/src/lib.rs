@@ -1,6 +1,7 @@
 mod cloud;
 mod db;
 mod google;
+mod remind;
 mod sync;
 mod voice;
 
@@ -102,14 +103,50 @@ async fn voice_stop(app: AppHandle, state: State<'_, Voice>) -> Result<voice::Tr
     tauri::async_runtime::spawn_blocking(move || finish_recording(&app, &rec)).await.map_err(err)?
 }
 
+/// The icon near the clock: click to open, right-click to quit.
+fn tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let open = MenuItem::with_id(app, "open", "Open Noteow", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let mut t = TrayIconBuilder::new()
+        .tooltip("Noteow")
+        .menu(&Menu::with_items(app, &[&open, &quit])?)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, e| if e.id.as_ref() == "quit" { app.exit(0) } else { remind::reveal(app) })
+        .on_tray_icon_event(|t, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                remind::reveal(t.app_handle());
+            }
+        });
+    if let Some(i) = app.default_window_icon() {
+        t = t.icon(i.clone());
+    }
+    t.build(app)?;
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
+        // Opening Noteow again brings back the running one, which may be hidden near the clock.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| remind::reveal(app)))
+        .on_window_event(|w, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if setting(w.app_handle(), "app.keep", "0") == "1" {
+                    api.prevent_close();
+                    let _ = w.hide();
+                }
+            }
+        })
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let conn = db::open(&dir.join("noteow.db"))?;
             app.manage(AppDb(Mutex::new(conn)));
             app.manage(cloud::Cloud::default());
+            app.manage(remind::Plan::default());
+            remind::start(app.handle().clone());
+            tray(app)?;
 
             let rec = voice::Recorder::spawn(app.handle().clone());
             app.manage(Voice(rec.clone()));
@@ -147,7 +184,8 @@ pub fn run() {
             items_all, items_upsert, items_remove, items_search, records_all, record_upsert, meta_get, meta_set,
             voice_status, voice_start, voice_stop,
             cloud::cloud_status, cloud::cloud_setup, cloud::cloud_sign_in, cloud::cloud_cancel, cloud::cloud_sign_out, cloud::cloud_sync,
-            cloud::image_save, cloud::image_get
+            cloud::image_save, cloud::image_get,
+            remind::reminders_set, remind::reminder_test
         ])
         .run(tauri::generate_context!())
         .expect("error while running Noteow");

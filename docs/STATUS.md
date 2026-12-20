@@ -10,9 +10,10 @@
 | 2c Business | Done. Contacts, deals (drag between stages), invoices with print or save as PDF. Stored in the SQLite `record` table as JSON per row. Checked in the browser; PDF checked with headless Edge, not yet from inside the desktop window |
 | 3 Sync and Drive | Code done, 23 Rust tests pass, 9 of them against a stand-in Google server (two laptops, offline edits, races, pictures). Key storage and pictures checked in the real desktop app. **Not yet run against real Google:** needs the keys from `GOOGLE-SETUP.md` |
 | 4 Links | Done in the browser, not yet clicked through in the desktop window. `[[` picker in the editor and Capture, links and "Linked from" beside a note, Corkboard with draggable cards. Renaming a note rewrites every link to it |
-| 5 to 8 | Not started |
+| 5 Actions | Done. Checklist lines are tasks, dates are read from English and Arabic words, Tasks page, tasks in Today and Calendar, three forgotten notes a day, Windows reminders, icon near the clock. Reminders, catching up after sleep, closing to the clock icon and opening again were checked in the real desktop app. **Not yet checked:** clicking a notification, clicking the clock icon, and notifications from an installed build (the build folder has to borrow PowerShell's name). The weekly review from the brief is not built |
+| 6 to 8 | Not started |
 
-Run the desktop app: `cd noteow; npm run tauri dev` (first build is slow). Browser only: `npm run dev -- --port 5174`. Rust tests: `cd noteow/src-tauri; cargo test --lib`. Schema + search check: `node db/check-schema.mjs`. Invoice maths: `node db/check-business.mjs`. Links and board: `node db/check-links.mjs`.
+Run the desktop app: `cd noteow; npm run tauri dev` (first build is slow). Browser only: `npm run dev -- --port 5174`. Rust tests: `cd noteow/src-tauri; cargo test --lib`. Schema + search check: `node db/check-schema.mjs`. Invoice maths: `node db/check-business.mjs`. Links and board: `node db/check-links.mjs`. Tasks, dates and reminders: `node db/check-tasks.mjs`.
 
 `src/data/storage.ts` is the only file that knows where data lives: SQLite in the desktop app, localStorage in a plain browser tab. The two do not share data.
 

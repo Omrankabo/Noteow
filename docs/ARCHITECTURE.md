@@ -69,7 +69,7 @@ Record   id, kind (contact|deal|invoice|profile), json, updated_at
 ```
 
 - `type` is one of: note, voice, task, checklist, tutorial, project, person, event, image.
-- A task extracted from a note gets a `derived_task` link back to the note, so the note shows which of its actions are still open.
+- A task inside a note is not a separate row. It is the note's `- [ ]` line (see Tasks and reminders).
 - Month grouping is a query on dates. No month folders are stored.
 
 ## Sync
@@ -100,6 +100,15 @@ System browser, PKCE, loopback redirect, scopes `openid email drive.file`. The G
 - Known limit: if a note is renamed on one device while another, offline, adds a link to the old name, that link shows as missing after both sync.
 
 The Corkboard (`src/lib/board.ts`) shows linked notes only. Positions you drag are kept on that device and do not sync.
+
+## Tasks and reminders
+
+- **The checklist line is the only copy of a task.** `src/lib/tasks.ts` reads tasks out of the note text, and ticking or dating one edits that line. Nothing can get out of step, and tasks sync with their note.
+- **A date is plain text at the end of the line:** `- [ ] Call Ali tomorrow 6am @2026-12-20 06:00`. Lists, cards and link names show it as a date.
+- `src/lib/when.ts` reads dates in English and Arabic. It runs when you leave the text, on lines that are new or changed, so a date you remove stays removed. Numeric dates such as 5/6 are skipped, because day and month order is ambiguous. For ordinary text Capture only offers the date as a button.
+- `src/data/agenda.ts` is the one list of everything dated. Today, Calendar and reminders all read it.
+- **Reminders:** the interface sends the plan for the next 30 days to Rust whenever something changes. `src-tauri/src/remind.rs` checks it every 5 seconds. Shown reminders are recorded in `meta`, so none repeats after a restart. Ones missed during sleep or while closed arrive late, up to 12 hours. More than three at once become one notification.
+- Reminders need Noteow to be running. "Keep running when I close the window" is off by default. Only one copy runs at a time.
 
 ## Search
 

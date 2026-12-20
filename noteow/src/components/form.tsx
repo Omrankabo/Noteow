@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { SPACES, type SpaceName } from '../lib/types'
-import { addDays } from '../lib/dates'
+import { addDays, dueLabel } from '../lib/dates'
 import { parseMoney, unitScale } from '../lib/business'
 import { todayKey } from '../lib/hooks'
 import { Icon } from './ui'
@@ -22,11 +22,12 @@ export function SpacePicker({ value, onChange }: { value: SpaceName; onChange: (
 }
 
 /** A day, with an optional time. Value is "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm". */
-export function DuePicker({ value, onChange }: { value?: string; onChange: (v?: string) => void }) {
+export function DuePicker({ value, onChange, found }: { value?: string; onChange: (v?: string) => void; found?: string | null }) {
   const today = todayKey(), tomorrow = addDays(today, 1), day = value?.slice(0, 10) ?? '', time = value?.slice(11) ?? ''
   const set = (d: string, t: string) => onChange(d ? (t ? `${d}T${t}` : d) : undefined)
   return (
     <div className="opts" role="group" aria-label="Date">
+      {found && !value && <button type="button" className="opt found" title="From your text" onClick={() => onChange(found)}><Icon name="calendar" />{dueLabel(found, today)}</button>}
       <button type="button" className="opt" aria-pressed={day === today} onClick={() => set(day === today ? '' : today, time)}>Today</button>
       <button type="button" className="opt" aria-pressed={day === tomorrow} onClick={() => set(day === tomorrow ? '' : tomorrow, time)}>Tomorrow</button>
       <input type="date" className="field" aria-label="Pick a date" value={day} onChange={e => set(e.target.value, time)} />

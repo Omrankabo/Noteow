@@ -3,6 +3,7 @@ import type { Item, SpaceName } from '../lib/types'
 import { storage } from './storage'
 import { seedItems } from './seed'
 import { keepLinks } from '../lib/links'
+import { dateNew, editTask } from '../lib/tasks'
 import { normalize } from '../lib/normalize'
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()))
@@ -21,7 +22,10 @@ interface State {
   relink(was: Item): void
   undoRemove(): void
   togglePin(id: string): void
-  toggleDone(id: string): void
+  /** Tick or date a checklist line, or the whole note when `line` is left out. */
+  setTodo(id: string, line: number | undefined, p: { done?: boolean; due?: string | null }): void
+  /** Reads dates out of the tasks written since `before`. */
+  dateTasks(id: string, before: string): void
   setSpace(id: string, space: SpaceName): void
   clearSamples(): void
   /** True while changes from another device are being put in, so they do not start a new sync. */
@@ -80,7 +84,15 @@ export const useStore = create<State>((set, get) => {
       commitNames(get().items, get().items.map(i => (i.id === it.id ? next : i)), [next], { lastDeleted: undefined })
     },
     togglePin(id) { const it = get().items.find(i => i.id === id); if (it) get().update(id, { pinned: !it.pinned }) },
-    toggleDone(id) { const it = get().items.find(i => i.id === id); if (it) get().update(id, { done: !it.done }) },
+    setTodo(id, line, p) {
+      const it = get().items.find(i => i.id === id); if (!it) return
+      if (line !== undefined) return get().update(id, { body: editTask(it.body, line, p) })
+      get().update(id, { ...(p.done !== undefined && { done: p.done }), ...(p.due !== undefined && (p.due ? { dueAt: p.due } : { dueAt: undefined, done: false })) })
+    },
+    dateTasks(id, before) {
+      const it = get().items.find(i => i.id === id), body = it && dateNew(before, it.body, new Date())
+      if (it && body !== it.body) get().update(id, { body })
+    },
     setSpace(id, space) { get().update(id, { space }) },
     clearSamples() {
       const ids = get().items.filter(i => i.id.startsWith('seed-')).map(i => i.id)

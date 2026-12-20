@@ -1,4 +1,5 @@
 import { normalize } from './normalize.ts'
+import { stripDue } from './when.ts'
 import type { Item } from './types'
 
 // Links are plain text in a note: [[Note name]], or [[Note name|shown text]]. Obsidian reads the same form.
@@ -8,7 +9,7 @@ const LINK = /\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/g
 
 export const plain = (text: string) => text.replace(LINK, (_, name: string, shown?: string) => shown || name)
 /** What to call a note that may have no title: its title, else the first line of its text. */
-export const labelOf = (it: Pick<Item, 'title' | 'body' | 'images'>) => it.title.trim() || plain(it.body.split('\n').find(l => l.trim())?.replace(/^- \[[ xX]\] /, '').trim() ?? '') || (it.images?.length ? 'Picture' : 'Empty note')
+export const labelOf = (it: Pick<Item, 'title' | 'body' | 'images'>) => it.title.trim() || stripDue(plain(it.body.split('\n').find(l => l.trim())?.replace(/^- \[[ xX]\] /, '').trim() ?? '')) || (it.images?.length ? 'Picture' : 'Empty note')
 
 export const cleanName = (s: string) => {
   const t = plain(s).replace(/[[\]|\n]/g, ' ').replace(/\s+/g, ' ').trim()

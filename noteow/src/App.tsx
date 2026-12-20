@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { liveItems, useStore } from './data/store'
 import { startSync, useCloud } from './data/cloud'
+import { startReminders } from './data/reminders'
 import { live, useBiz } from './data/business'
-import { Capture, addSpoken } from './components/Capture'
+import { Capture, addSpoken, addTask } from './components/Capture'
 import { Modal } from './components/form'
 import { Icon, dirProps } from './components/ui'
 import { SPACES } from './lib/types'
 import { contactLabel, type Base } from './lib/business'
 import { labelOf } from './lib/links'
+import { dateNew } from './lib/tasks'
 import { longDate } from './lib/dates'
 import { todayKey, useHash } from './lib/hooks'
 import { friendly, onVoice, type Transcript } from './lib/voice'
@@ -15,13 +17,14 @@ import { Today } from './pages/Today'
 import { Notes } from './pages/Notes'
 import { Editor } from './pages/Editor'
 import { Board } from './pages/Board'
+import { Tasks } from './pages/Tasks'
 import { Calendar } from './pages/Calendar'
 import { Contacts, blankContact } from './pages/Contacts'
 import { Deals, blankDeal } from './pages/Deals'
 import { InvoiceEditor, Invoices } from './pages/Invoices'
 import { Settings } from './pages/Settings'
 
-const DESK = [['today', 'Today'], ['notes', 'Notes'], ['calendar', 'Calendar'], ['board', 'Corkboard']] as const
+const DESK = [['today', 'Today'], ['notes', 'Notes'], ['tasks', 'Tasks'], ['calendar', 'Calendar'], ['board', 'Corkboard']] as const
 const BUSINESS = [['contacts', 'Contacts'], ['deals', 'Deals'], ['invoices', 'Invoices']] as const
 const PAGES = [...DESK, ...BUSINESS, ['settings', 'Settings']] as const
 type Act = { label: string; run: () => void }
@@ -40,7 +43,7 @@ export default function App() {
   useEffect(() => {
     let stop = () => {}, gone = false
     const notes = () => useStore.getState().init()
-    void useBiz.getState().load().then(notes, async e => { await notes(); useStore.setState({ saveError: String(e) }) }).then(() => { if (!gone) stop = startSync() })
+    void useBiz.getState().load().then(notes, async e => { await notes(); useStore.setState({ saveError: String(e) }) }).then(() => { if (gone) return; const a = startSync(), b = startReminders(); stop = () => { a(); b() } })
     return () => { gone = true; stop() }
   }, [])
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 5000); return () => clearTimeout(t) }, [toast])
@@ -49,6 +52,7 @@ export default function App() {
       onVoice<boolean>('voice-recording', setHotRec),
       // A new key remounts Capture, so it picks up the spoken text even when it is already open.
       onVoice<Transcript>('voice-transcript', t => { addSpoken(t.text); setPalette(false); setCapture(n => n + 1) }),
+      onVoice<string>('reminder-open', to => { location.hash = '#/' + to }),
       onVoice<string>('voice-error', m => { setHotRec(false); setToast({ msg: friendly(m) }) }),
     ]
     return () => subs.forEach(p => void p.then(f => f()))
@@ -77,6 +81,7 @@ export default function App() {
     deals: ['New deal', biz.deals, () => { const d = blankDeal(); biz.saveDeal(d); go('deals/' + d.id) }],
     invoices: ['New invoice', biz.invoices, () => go('invoices/' + biz.newInvoice().id)],
   }
+  const newTask = () => { addTask(); setCapture(n => n + 1) }
   const make = back ? undefined : create[page]
   const openMenu = (id: string, el: HTMLElement) => { const b = el.getBoundingClientRect(); setMenu({ id, x: Math.max(8, Math.min(b.right - 180, innerWidth - 188)), y: Math.min(b.bottom + 4, innerHeight - 190), moving: false }) }
   const m = menu && items.find(i => i.id === menu.id)
@@ -99,13 +104,15 @@ export default function App() {
             {back && <button className="icon-btn" aria-label={`Back to ${back}`} onClick={() => go(back)}><Icon name="left" /></button>}
             <h1>{title}</h1>{page === 'today' && <span className="sub">{longDate(todayKey())}</span>}{note && <span className="sub">{note.space}</span>}<span className="grow" />
             <button className="btn" title="Ctrl+K" onClick={() => setPalette(true)}><Icon name="search" />Search</button>
+            {page === 'tasks' && <button className="btn primary" onClick={newTask}>New task</button>}
             {make && live(make[1]).length > 0 && <button className="btn primary" onClick={make[2]}>{make[0]}</button>}
           </header>
           <div className="view" key={page}>
-            {page === 'today' && <Today go={go} menu={openMenu} />}
+            {page === 'today' && <Today go={go} menu={openMenu} say={say} />}
             {page === 'notes' && <Notes space={space} go={go} menu={openMenu} />}
             {page === 'note' && <Editor key={arg} id={arg} go={go} />}
             {page === 'board' && <Board focus={arg} go={go} />}
+            {page === 'tasks' && <Tasks go={go} say={say} capture={newTask} />}
             {page === 'calendar' && <Calendar go={go} />}
             {page === 'contacts' && <Contacts id={arg} go={go} say={say} />}
             {page === 'deals' && <Deals id={arg} go={go} say={say} />}
@@ -122,7 +129,7 @@ export default function App() {
           <button role="menuitem" onClick={() => setMenu({ ...menu, moving: true })}><Icon name="folder" />Move to space</button>
           <button role="menuitem" className="danger" onClick={() => { remove(m.id); setMenu(null); say(`Deleted "${labelOf(m).slice(0, 40)}".`, undoRemove) }}><Icon name="trash" />Delete</button></>}
       </div>}
-      {capture > 0 && <Capture key={capture} space={space} onClose={() => setCapture(0)} onSave={d => { const it = add({ type: d.voice ? 'voice' : 'note', title: d.title, body: d.body, space: d.space, dueAt: d.dueAt, images: d.images }); setCapture(0); tell(`Saved to ${d.space}.`, { label: 'Open', run: () => go('note/' + it.id) }) }} />}
+      {capture > 0 && <Capture key={capture} space={space} onClose={() => setCapture(0)} onSave={d => { const it = add({ type: d.voice ? 'voice' : 'note', title: d.title, body: dateNew('', d.body, new Date()), space: d.space, dueAt: d.dueAt, images: d.images }); setCapture(0); tell(`Saved to ${d.space}.`, { label: 'Open', run: () => go('note/' + it.id) }) }} />}
       {palette && <Palette onClose={() => setPalette(false)} go={k => { setPalette(false); go(k) }} />}
       {hotRec ? <div className="toast" role="status">Listening. Let go to finish.</div>
         : toast && <div className="toast" role="status">{toast.msg}{toast.act && <button onClick={() => { toast.act!.run(); setToast(null) }}>{toast.act.label}</button>}</div>}

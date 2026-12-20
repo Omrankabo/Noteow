@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useBiz } from '../data/business'
 import { useStore } from '../data/store'
 import { isDesktop } from '../data/storage'
+import { Reminders } from './Reminders'
 import { Account } from './Account'
 import { Field, NumInput } from '../components/form'
 import { CURRENCIES, type Profile } from '../lib/business'
@@ -26,6 +27,7 @@ export function Settings({ say }: { say: (m: string) => void }) {
           <Field label="Days to pay">{f => <NumInput id={f} value={profile.termsDays} onChange={n => set({ termsDays: Math.round(n) })} />}</Field>
           <Field label="How clients pay you" wide>{f => <textarea id={f} className="field" rows={3} value={profile.payment} onChange={e => set({ payment: e.target.value })} />}</Field></div></section>
       {isDesktop && <Account />}
+      {isDesktop && <Reminders say={say} />}
       {isDesktop && <VoiceSettings say={say} />}
       <section><h2>Data</h2>
         <div className="set-row"><span>Download a backup of everything</span><button className="btn" onClick={backup}>Download</button></div>

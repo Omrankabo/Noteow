@@ -5,7 +5,7 @@ import { normalize } from '../lib/normalize'
 import type { SpaceName } from '../lib/types'
 import { Icon, colorOf, dirProps } from './ui'
 
-export interface LinkAreaHandle { focus(): void; startLink(): void }
+export interface LinkAreaHandle { focus(): void; startLink(): void; startTask(): void }
 interface Choice { key: string; verb?: string; label: string; meta?: string; color?: string; run: () => void }
 
 /** A text box where [[ offers your notes, and links are marked and can be opened. */
@@ -25,6 +25,7 @@ export function LinkArea({ value, onChange, className, placeholder, space, self,
   useImperativeHandle(ref, () => ({
     focus: () => { const t = box.current; t?.focus(); t?.setSelectionRange(t.value.length, t.value.length) },
     startLink: () => { const t = box.current!, p = touched.current ? t.selectionEnd : t.value.length; type(p, p, `${p && !/\s/.test(t.value[p - 1]) ? ' ' : ''}[[`) },
+    startTask: () => { const v = box.current!.value; type(v.length, v.length, `${v && !v.endsWith('\n') ? '\n' : ''}- [ ] `) },
   }))
 
   const link = caret === null ? null : linkAt(value, caret), index = indexOf(items)
@@ -58,6 +59,11 @@ export function LinkArea({ value, onChange, className, placeholder, space, self,
 
   const look = () => { const t = box.current!; setCaret(t.selectionStart === t.selectionEnd ? t.selectionStart : null) }
   const keys = (e: KeyboardEvent) => {
+    // Enter in a checklist starts the next line; on an empty one it ends the list.
+    if (e.key === 'Enter' && !(shown && picking) && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const t = box.current!, p = t.selectionStart, from = value.lastIndexOf('\n', p - 1) + 1, m = /^- \[[ xX]\] ?(.*)$/.exec(value.slice(from, p))
+      if (m && p === t.selectionEnd) { e.preventDefault(); if (m[1].trim()) type(p, p, '\n- [ ] '); else { t.setSelectionRange(from, p); document.execCommand('delete') } return }
+    }
     if (!shown || e.nativeEvent.isComposing) return
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setCaret(null) }
     if (!picking || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return

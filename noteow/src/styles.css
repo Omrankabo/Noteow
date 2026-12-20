@@ -175,6 +175,28 @@ section:first-of-type > .month-h { margin-top: 4px; }
 .ed-title { font: 700 26px/1.35 var(--hand); }
 .ed-body { font: 20px/1.5 var(--hand); flex: 1; min-height: 280px; margin-top: 8px; field-sizing: content; }
 .ed-body.plain { font: 15px/1.7 var(--ui); }
+.checks > div { flex-wrap: wrap; }
+.checks > div > span { flex: 1; min-width: 12ch; overflow-wrap: anywhere; }
+.checks .btn { min-height: 32px; padding-block: 2px; }
+.add-task { align-self: flex-start; margin: 10px 0 0 -12px; }
+.opt.found { border-style: dashed; border-color: var(--violet); }
+
+/* tasks */
+.set-row > .seg { flex-shrink: 0; }
+.tasks { max-width: 760px; display: grid; gap: 26px; }
+.tasks .toolbar { margin-bottom: 0; }
+.todos li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
+.todos li:first-child { border-top: 0; }
+.todos .check { margin-inline-start: 4px; }
+.todo { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 8px 6px; border-radius: var(--r); }
+.todo:hover { background: var(--hover); }
+.todo > span { overflow-wrap: anywhere; justify-self: start; }
+.todo small { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.todo bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todos .btn.late { color: var(--danger); }
+.dating { display: grid; gap: 14px; }
+.dating h2 { overflow-wrap: anywhere; }
+
 /* links */
 .link-area { display: grid; flex: 1; min-width: 0; }
 .link-area > .mirror, .link-area > textarea { grid-area: 1 / 1; white-space: pre-wrap; overflow-wrap: break-word; }

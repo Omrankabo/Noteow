@@ -2,11 +2,13 @@ import type { Item } from '../lib/types'
 import { SPACES } from '../lib/types'
 import { Pic } from './Pictures'
 import { labelOf, plain } from '../lib/links'
+import { DUE } from '../lib/when'
 import { dueLabel, shortDate } from '../lib/dates'
 
 const IC: Record<string, string> = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   notes: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   board: '<rect x="3" y="4" width="7" height="6"/><rect x="14" y="14" width="7" height="6"/><path d="M10 7c5 0 7.5 2 7.5 7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
@@ -47,7 +49,8 @@ export function Check({ done, label, onChange }: { done: boolean; label: string;
   return <button className="check" role="checkbox" aria-checked={done} aria-label={label} onClick={onChange}>{done && <Icon name="check" />}</button>
 }
 
-const preview = (body: string) => plain(body).replace(/^- \[x\] /gim, '☑ ').replace(/^- \[ \] /gm, '☐ ')
+const DATES = new RegExp(DUE, 'gm')
+const preview = (body: string, today: string) => plain(body).replace(DATES, (_, gap: string, d: string, t?: string) => `${gap}(${dueLabel(t ? `${d}T${t}` : d, today)})`).replace(/^- \[x\] /gim, '☑ ').replace(/^- \[ \] /gm, '☐ ')
 
 export function Card({ item, today, onOpen, onMenu }: { item: Item; today: string; onOpen: () => void; onMenu: (el: HTMLElement) => void }) {
   const label = labelOf(item)
@@ -58,8 +61,8 @@ export function Card({ item, today, onOpen, onMenu }: { item: Item; today: strin
       {item.images?.[0] && <div className="card-pic"><Pic p={item.images[0]} /></div>}
       {item.title && <h3 {...dirProps(item.title)}><button onClick={e => { e.stopPropagation(); onOpen() }}>{item.title}</button></h3>}
       {item.title
-        ? <div className="body" {...dirProps(item.body)}>{preview(item.body)}</div>
-        : <button className="body" {...dirProps(item.body)} onClick={e => { e.stopPropagation(); onOpen() }}>{preview(item.body) || label}</button>}
+        ? <div className="body" {...dirProps(item.body)}>{preview(item.body, today)}</div>
+        : <button className="body" {...dirProps(item.body)} onClick={e => { e.stopPropagation(); onOpen() }}>{preview(item.body, today) || label}</button>}
       <footer><span>{item.space}</span><span className={item.dueAt ? 'due' : ''}>{item.dueAt ? dueLabel(item.dueAt, today) : shortDate(item.createdAt)}</span></footer>
     </article>
   )

@@ -4,27 +4,30 @@ import { DuePicker, SpacePicker } from '../components/form'
 import { LinkArea, LinkedText, type LinkAreaHandle } from '../components/LinkArea'
 import { Pictures, useAddPictures } from '../components/Pictures'
 import { Check, Icon, colorOf, dirProps } from '../components/ui'
+import { tasksOf } from '../lib/tasks'
+import { DueButton } from './Tasks'
 import { indexOf, labelOf, parts, plain } from '../lib/links'
 import type { Item } from '../lib/types'
 
 export function Editor({ id, go }: { id: string; go: (h: string) => void }) {
-  const items = useStore(s => s.items), item = items.find(i => i.id === id && !i.deletedAt), update = useStore(s => s.update)
+  const items = useStore(s => s.items), item = items.find(i => i.id === id && !i.deletedAt), update = useStore(s => s.update), setTodo = useStore(s => s.setTodo)
+  const [dating, setDating] = useState<number | null>(null)
   const [tag, setTag] = useState(''), [plainText, setPlain] = useState(false), area = useRef<LinkAreaHandle>(null)
   const pics = useAddPictures(p => { const it = useStore.getState().items.find(i => i.id === id); if (it) update(id, { images: [...it.images ?? [], ...p] }) })
   // Links follow a new name once you finish typing it, not at every letter.
   const named = useRef(item)
   const rename = () => {
     const now = useStore.getState().items.find(i => i.id === id), was = named.current
+    if (now && was && now.body !== was.body) useStore.getState().dateTasks(id, was.body)
     if (!now || !was || !(now.title.trim() || now.body.trim())) return
     if (labelOf(now) !== labelOf(was)) useStore.getState().relink(was)
-    named.current = now
+    named.current = useStore.getState().items.find(i => i.id === id)
   }
   const finish = useRef(rename)
   useEffect(() => { finish.current = rename })
-  useEffect(() => { const f = () => finish.current(); addEventListener('pagehide', f); return () => { removeEventListener('pagehide', f); f() } }, [])
+  useEffect(() => { const f = () => finish.current(); addEventListener('pagehide', f); document.addEventListener('visibilitychange', f); return () => { removeEventListener('pagehide', f); document.removeEventListener('visibilitychange', f); f() } }, [])
   if (!item) return <p className="empty">This note was deleted.</p>
-  const lines = item.body.split('\n'), checks = lines.map((l, i) => ({ l, i })).filter(x => /^- \[[ xX]\] /.test(x.l))
-  const flip = (i: number) => update(id, { body: lines.map((l, k) => (k === i ? (l.startsWith('- [ ]') ? l.replace('[ ]', '[x]') : l.replace(/\[[xX]\]/, '[ ]')) : l)).join('\n') })
+  const checks = tasksOf(item)
   const addTag = () => { const t = tag.trim().replace(/^#/, ''); if (t && !item.tags.includes(t)) update(id, { tags: [...item.tags, t] }); setTag('') }
   const index = indexOf(items), out = index.out(id), into = index.into(id)
   // The words around the link, so you can see why that note mentions this one.
@@ -37,9 +40,11 @@ export function Editor({ id, go }: { id: string; go: (h: string) => void }) {
     <div className="editor" onPaste={pics.onPaste}>
       <article className={`paper ${colorOf(item.space)}`} onBlur={rename}>
         <input className="ed-title" value={item.title} placeholder="Add a title" aria-label="Title" onChange={e => update(id, { title: e.target.value })} {...dirProps(item.title)} />
-        <LinkArea ref={area} className={`ed-body ${plainText ? 'plain' : ''}`} value={item.body} placeholder="Write here. Start a line with - [ ] for a checkbox." space={item.space} self={id} go={go} onChange={body => update(id, { body })} />
+        <LinkArea ref={area} className={`ed-body ${plainText ? 'plain' : ''}`} value={item.body} placeholder="Write here" space={item.space} self={id} go={go} onChange={body => update(id, { body })} />
         <Pictures value={item.images ?? []} onRemove={p => update(id, { images: item.images?.filter(x => x.id !== p) })} />
-        {checks.length > 0 && <div className="checks">{checks.map(({ l, i }) => { const done = !l.startsWith('- [ ]'); return <div key={i}><Check done={done} label={plain(l.slice(6))} onChange={() => flip(i)} /><span className={done ? 'done-text' : ''} {...dirProps(l)}><LinkedText text={l.slice(6)} go={go} /></span></div> })}</div>}
+        {checks.length > 0 && <div className="checks">{checks.map(t => <div key={t.line}><Check done={t.done} label={plain(t.text)} onChange={() => setTodo(id, t.line, { done: !t.done })} /><span className={t.done ? 'done-text' : ''} {...dirProps(t.text)}><LinkedText text={t.text} go={go} /></span>
+          {dating === t.line ? <DuePicker value={t.due} onChange={due => setTodo(id, t.line, { due: due ?? null })} /> : <DueButton due={t.due} done={t.done} onClick={() => setDating(t.line)} />}</div>)}</div>}
+        <button className="btn quiet add-task" onClick={() => area.current?.startTask()}><Icon name="plus" />Add a task</button>
       </article>
       <aside>
         <section><h2>Space</h2><SpacePicker value={item.space} onChange={s => update(id, { space: s })} /></section>

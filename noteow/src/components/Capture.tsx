@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { whenInNote } from '../lib/tasks'
 import type { Picture, SpaceName } from '../lib/types'
 import { isDesktop } from '../data/storage'
 import { friendly, onVoice, voiceStart, voiceStop } from '../lib/voice'
@@ -12,6 +13,8 @@ const blank = (): Draft => ({ body: '', title: '', titled: false, space: 'Studie
 const withText = (d: Draft, text: string): Draft => ({ ...d, body: [d.body.trimEnd(), text.trim()].filter(Boolean).join('\n'), voice: true })
 // Closing with Esc or a stray click keeps what you wrote; it is back the next time Capture opens.
 let kept: Draft = blank()
+/** Opens the next Capture on an empty checkbox line, after anything already waiting. */
+export const addTask = () => { kept = { ...kept, body: kept.body.trim() ? `${kept.body.trimEnd()}\n- [ ] ` : '- [ ] ' } }
 /** Adds text spoken through the system-wide hotkey to the waiting draft. */
 export const addSpoken = (text: string) => { kept = withText(kept, text) }
 
@@ -26,8 +29,8 @@ export function Capture({ space, onClose, onSave }: { space?: SpaceName; onClose
   useEffect(() => { const p = onVoice<number>('voice-level', setLevel); return () => { void p.then(f => f()) } }, [])
 
   const pics = useAddPictures(p => set({ images: [...now.current.images ?? [], ...p] }))
-  const ok = !!(d.body.trim() || d.title.trim() || d.images?.length) && phase === 'idle'
-  const save = () => { if (!ok) return; kept = { ...blank(), space: d.space }; onSave({ ...d, body: d.body.trim(), title: d.title.trim() }) }
+  const ok = !!(d.body.replace(/- \[ \]/g, '').trim() || d.title.trim() || d.images?.length) && phase === 'idle'
+  const save = () => { if (!ok) return; kept = { ...blank(), space: d.space }; onSave({ ...d, body: d.body.trim().replace(/(^|\n)- \[ \]$/, ''), title: d.title.trim() }) }
   const down = async () => { if (phase !== 'idle') return; rec.current = true; setErr(''); setPhase('rec'); try { await voiceStart() } catch (e) { rec.current = false; setPhase('idle'); setErr(friendly(e)) } }
   const up = async () => {
     if (!rec.current) return
@@ -46,11 +49,12 @@ export function Capture({ space, onClose, onSave }: { space?: SpaceName; onClose
           <Pictures value={d.images ?? []} onRemove={id => set({ images: d.images?.filter(p => p.id !== id) })} />
         </div>
         <SpacePicker value={d.space} onChange={s => set({ space: s })} />
-        <DuePicker value={d.dueAt} onChange={v => set({ dueAt: v })} />
+        <DuePicker found={whenInNote(`${d.title}\n${d.body}`, new Date())} value={d.dueAt} onChange={v => set({ dueAt: v })} />
         {pics.error}
         {err && <p className="late" role="alert">{err}</p>}
         <div className="row">
           <button type="button" className="btn quiet" onClick={() => { if (d.titled) set({ titled: false, title: '' }); else { set({ titled: true }); setTimeout(() => title.current?.focus()) } }}><Icon name={d.titled ? 'x' : 'plus'} />{d.titled ? 'Remove title' : 'Add title'}</button>
+          <button type="button" className="btn quiet" onClick={() => body.current?.startTask()}><Icon name="tasks" />Add task</button>
           {pics.button}
           {isDesktop && <button type="button" className={`btn quiet hold ${phase}`} disabled={phase === 'work'} onMouseDown={down} onMouseUp={up} onMouseLeave={up} onBlur={up}
             onKeyDown={e => { if (holdKey(e)) { e.preventDefault(); if (!e.repeat) void down() } }} onKeyUp={e => { if (holdKey(e)) void up() }}>
