@@ -12,6 +12,7 @@ const IC: Record<string, string> = {
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   board: '<rect x="3" y="4" width="7" height="6"/><rect x="14" y="14" width="7" height="6"/><path d="M10 7c5 0 7.5 2 7.5 7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  projects: '<path d="M6 21V4h12l-2.5 4 2.5 4H6"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/>',
   dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',

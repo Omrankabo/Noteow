@@ -1,8 +1,8 @@
 // Contacts, deals and invoices. Money is always whole cents so totals never drift.
-export type Kind = 'contact' | 'deal' | 'invoice' | 'profile'
+export type Kind = 'contact' | 'deal' | 'invoice' | 'profile' | 'project'
 export interface Base { id: string; createdAt: string; deletedAt?: string }
 
-export const ROLES = ['Client', 'Lead', 'Supplier', 'Other'] as const
+export const ROLES = ['Client', 'Lead', 'Supplier', 'Teammate', 'Other'] as const
 export interface Contact extends Base { name: string; company: string; email: string; phone: string; address: string; role: (typeof ROLES)[number]; notes: string }
 
 export const STAGES = ['Lead', 'Quoted', 'Following up', 'Won', 'Lost'] as const

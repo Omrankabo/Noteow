@@ -5,12 +5,16 @@ import { LinkArea, LinkedText, type LinkAreaHandle } from '../components/LinkAre
 import { Pictures, useAddPictures } from '../components/Pictures'
 import { Check, Icon, colorOf, dirProps } from '../components/ui'
 import { tasksOf } from '../lib/tasks'
+import { live, useBiz } from '../data/business'
+import { PeoplePicker } from '../components/People'
+import { place, projectLabel, stageOf } from '../lib/projects'
 import { DueButton } from './Tasks'
 import { indexOf, labelOf, parts, plain } from '../lib/links'
 import type { Item } from '../lib/types'
 
 export function Editor({ id, go }: { id: string; go: (h: string) => void }) {
   const items = useStore(s => s.items), item = items.find(i => i.id === id && !i.deletedAt), update = useStore(s => s.update), setTodo = useStore(s => s.setTodo)
+  const projects = live(useBiz(s => s.projects))
   const [dating, setDating] = useState<number | null>(null)
   const [tag, setTag] = useState(''), [plainText, setPlain] = useState(false), area = useRef<LinkAreaHandle>(null)
   const pics = useAddPictures(p => { const it = useStore.getState().items.find(i => i.id === id); if (it) update(id, { images: [...it.images ?? [], ...p] }) })
@@ -27,7 +31,7 @@ export function Editor({ id, go }: { id: string; go: (h: string) => void }) {
   useEffect(() => { finish.current = rename })
   useEffect(() => { const f = () => finish.current(); addEventListener('pagehide', f); document.addEventListener('visibilitychange', f); return () => { removeEventListener('pagehide', f); document.removeEventListener('visibilitychange', f); f() } }, [])
   if (!item) return <p className="empty">This note was deleted.</p>
-  const checks = tasksOf(item)
+  const checks = tasksOf(item), project = projects.find(p => p.id === item.project?.id)
   const addTag = () => { const t = tag.trim().replace(/^#/, ''); if (t && !item.tags.includes(t)) update(id, { tags: [...item.tags, t] }); setTag('') }
   const index = indexOf(items), out = index.out(id), into = index.into(id)
   // The words around the link, so you can see why that note mentions this one.
@@ -48,7 +52,12 @@ export function Editor({ id, go }: { id: string; go: (h: string) => void }) {
       </article>
       <aside>
         <section><h2>Space</h2><SpacePicker value={item.space} onChange={s => update(id, { space: s })} /></section>
-        <section><h2>Date</h2><DuePicker value={item.dueAt} onChange={v => update(id, v ? { dueAt: v } : { dueAt: undefined, done: false })} /></section>
+        <section><h2>Date</h2><DuePicker value={item.dueAt} onChange={v => setTodo(id, undefined, { due: v ?? null })} /></section>
+        {projects.length > 0 && <section><h2>Project</h2><div className="opts">
+          <select className="field" aria-label="Project" value={project?.id ?? ''} onChange={e => update(id, place(item, projects.find(p => p.id === e.target.value)))}><option value="">None</option>{projects.filter(p => !p.finishedAt || p.id === project?.id).map(p => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}</select>
+          {project && <><select className="field" aria-label="Stage" value={stageOf(item, project)} onChange={e => update(id, place(item, project, e.target.value))}>{project.stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            <button className="btn" onClick={() => go('projects/' + project.id)}>Open project</button></>}</div></section>}
+        <section><h2>People</h2><PeoplePicker value={item.people ?? []} onChange={people => update(id, { people })} /></section>
         <section><h2>Tags</h2><div className="opts">
           {item.tags.map(t => <button key={t} className="opt" aria-label={`Remove tag ${t}`} title="Remove tag" onClick={() => update(id, { tags: item.tags.filter(x => x !== t) })}>#{t}</button>)}
           <input className="field tag-in" value={tag} placeholder="Add a tag" aria-label="Add a tag" onChange={e => setTag(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addTag() }} onBlur={addTag} />

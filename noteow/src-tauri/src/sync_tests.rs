@@ -152,7 +152,7 @@ fn offline_edits_to_different_fields_both_survive() {
     a.put(&note("n1", "first"));
     a.sync(); b.sync();
     a.edit("n1", "5", |i| i.body = "from a".into());
-    b.edit("n1", "6", |i| { i.pinned = true; i.due_at = Some("2026-12-20".into()) });
+    b.edit("n1", "6", |i| { i.pinned = true; i.due_at = Some("2026-12-20".into()); i.people = vec!["c1".into()]; i.project = Some(db::ProjectRef { id: "p".into(), stage: "s".into() }) });
     a.sync(); b.sync(); a.sync();
     let (x, y) = (a.get("n1"), b.get("n1"));
     assert_eq!(x, y);

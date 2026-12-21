@@ -57,15 +57,13 @@ Parakeet V3, Handy's default model, doesn't support Arabic, so Noteow uses **Whi
 ```
 Item     id, type, title, body_md, space_id, tags[], color, pinned,
          created_at, updated_at, due_at, remind_at, status,
-         project_id, stage_id, people[], attachments[],
+         project {id, stage}, people[] (contact ids), attachments[],
          source (text|voice), transcript, lang, deleted_at
 Link     id, from_id, to_id, kind (wikilink|derived_task|manual)
 Space    id, name, color
 Tag      id, name
-StageTpl id, name, stages[]
-Person   id, name, note
 Attach   id, item_id, drive_file_id, mime, local_cache_path
-Record   id, kind (contact|deal|invoice|profile), json, updated_at
+Record   id, kind (contact|deal|invoice|project|profile), json, updated_at
 ```
 
 - `type` is one of: note, voice, task, checklist, tutorial, project, person, event, image.
@@ -109,6 +107,15 @@ The Corkboard (`src/lib/board.ts`) shows linked notes only. Positions you drag a
 - `src/data/agenda.ts` is the one list of everything dated. Today, Calendar and reminders all read it.
 - **Reminders:** the interface sends the plan for the next 30 days to Rust whenever something changes. `src-tauri/src/remind.rs` checks it every 5 seconds. Shown reminders are recorded in `meta`, so none repeats after a restart. Ones missed during sleep or while closed arrive late, up to 12 hours. More than three at once become one notification.
 - Reminders need Noteow to be running. "Keep running when I close the window" is off by default. Only one copy runs at a time.
+
+## Projects
+
+- A project is a `record`, like a deal. It holds its name, space, goal, due date and its own list of stages. Templates only fill that list in when the project is made.
+- A card is a note. The note stores `project: {id, stage}`, so there is no second copy. The two sync as one value, so a note can never end up with one project's id and another's stage.
+- **The last stage means finished**, and it is the same fact as the note being ticked (`src/lib/projects.ts`). The stage a note came from is kept, so unticking returns it there. A note whose stage was removed shows in the first one.
+- People are contact ids on the note. There is no separate list of people.
+- Cards move with pointer events (`src/components/useCardDrag.ts`). The browser's own drag and drop does not reach the page in Tauri's Windows window.
+- Adding the new record kind means copying the `record` table once, inside one transaction. It is tested against `db/schema-before-projects.sql`.
 
 ## Search
 

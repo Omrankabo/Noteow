@@ -12,6 +12,12 @@ pub struct Image {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ProjectRef {
+    pub id: String,
+    pub stage: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
     pub id: String,
@@ -32,6 +38,10 @@ pub struct Item {
     pub deleted_at: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<Image>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<ProjectRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub people: Vec<String>,
 }
 
 /// Makes Arabic and Latin text comparable. Mirrors src/lib/normalize.ts.
@@ -60,6 +70,31 @@ fn prepare(conn: &Connection) -> rusqlite::Result<()> {
     if conn.prepare("SELECT images FROM item LIMIT 0").is_err() {
         conn.execute_batch("ALTER TABLE item ADD COLUMN images TEXT NOT NULL DEFAULT '[]'")?;
     }
+    // Databases made before projects existed. The record table also has to accept the new kind, and
+    // SQLite can only change that rule by copying the table. All of it happens, or none of it.
+    let rule: String = conn.query_row("SELECT sql FROM sqlite_master WHERE name='record'", [], |r| r.get(0))?;
+    if !rule.contains("'project'") {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE record_new (
+               id TEXT PRIMARY KEY,
+               kind TEXT NOT NULL CHECK (kind IN ('contact','deal','invoice','profile','project')),
+               json TEXT NOT NULL,
+               updated_at TEXT NOT NULL
+             );
+             INSERT INTO record_new SELECT id,kind,json,updated_at FROM record;
+             DROP TABLE record;
+             ALTER TABLE record_new RENAME TO record;
+             CREATE INDEX record_kind ON record(kind);",
+        )?;
+        tx.commit()?;
+    }
+    if conn.prepare("SELECT project FROM item LIMIT 0").is_err() {
+        conn.execute_batch("ALTER TABLE item ADD COLUMN project TEXT")?;
+    }
+    if conn.prepare("SELECT people FROM item LIMIT 0").is_err() {
+        conn.execute_batch("ALTER TABLE item ADD COLUMN people TEXT NOT NULL DEFAULT '[]'")?;
+    }
     Ok(())
 }
 
@@ -73,12 +108,13 @@ pub fn open_memory() -> rusqlite::Result<Connection> {
 pub fn upsert(conn: &mut Connection, it: &Item) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
     tx.execute(
-        "INSERT INTO item(id,type,title,body_md,space_id,pinned,due_at,status,created_at,updated_at,deleted_at,images)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
-         ON CONFLICT(id) DO UPDATE SET type=?2,title=?3,body_md=?4,space_id=?5,pinned=?6,due_at=?7,status=?8,updated_at=?10,deleted_at=?11,images=?12",
+        "INSERT INTO item(id,type,title,body_md,space_id,pinned,due_at,status,created_at,updated_at,deleted_at,images,project,people)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+         ON CONFLICT(id) DO UPDATE SET type=?2,title=?3,body_md=?4,space_id=?5,pinned=?6,due_at=?7,status=?8,updated_at=?10,deleted_at=?11,images=?12,project=?13,people=?14",
         params![
             it.id, it.kind, it.title, it.body, it.space.to_lowercase(), it.pinned as i32, it.due_at,
-            if it.done == Some(true) { "done" } else { "open" }, it.created_at, it.updated_at, it.deleted_at, serde_json::to_string(&it.images).unwrap_or_else(|_| "[]".into())
+            if it.done == Some(true) { "done" } else { "open" }, it.created_at, it.updated_at, it.deleted_at, serde_json::to_string(&it.images).unwrap_or_else(|_| "[]".into()),
+            it.project.as_ref().and_then(|p| serde_json::to_string(p).ok()), serde_json::to_string(&it.people).unwrap_or_else(|_| "[]".into())
         ],
     )?;
     tx.execute("DELETE FROM item_tag WHERE item_id=?1", params![it.id])?;
@@ -105,7 +141,7 @@ pub fn all(conn: &Connection) -> rusqlite::Result<Vec<Item>> {
         tags.entry(id).or_default().push(name);
     }
     let mut st = conn.prepare(
-        "SELECT i.id,i.type,i.title,i.body_md,COALESCE(s.name,'Studies'),i.pinned,i.due_at,i.status,i.created_at,i.updated_at,i.deleted_at,i.images
+        "SELECT i.id,i.type,i.title,i.body_md,COALESCE(s.name,'Studies'),i.pinned,i.due_at,i.status,i.created_at,i.updated_at,i.deleted_at,i.images,i.project,i.people
          FROM item i LEFT JOIN space s ON s.id = i.space_id ORDER BY i.created_at DESC",
     )?;
     let rows = st.query_map([], |r| {
@@ -125,6 +161,8 @@ pub fn all(conn: &Connection) -> rusqlite::Result<Vec<Item>> {
             updated_at: r.get(9)?,
             deleted_at: r.get(10)?,
             images: serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or_default(),
+            project: r.get::<_, Option<String>>(12)?.and_then(|p| serde_json::from_str(&p).ok()),
+            people: serde_json::from_str(&r.get::<_, String>(13)?).unwrap_or_default(),
         })
     })?;
     rows.collect()
@@ -192,7 +230,7 @@ mod tests {
 
     fn item(id: &str, title: &str, body: &str) -> Item {
         Item { id: id.into(), kind: "note".into(), title: title.into(), body: body.into(), space: "Studies".into(), pinned: false, tags: vec![], due_at: None, done: None,
-               created_at: "2026-12-18T10:00:00Z".into(), updated_at: "2026-12-18T10:00:00Z".into(), deleted_at: None, images: vec![] }
+               created_at: "2026-12-18T10:00:00Z".into(), updated_at: "2026-12-18T10:00:00Z".into(), deleted_at: None, images: vec![], project: None, people: vec![] }
     }
 
     #[test]
@@ -205,6 +243,8 @@ mod tests {
         it.done = Some(true);
         it.space = "Work".into();
         it.images = vec![Image { id: "p".into(), mime: "image/png".into() }];
+        it.project = Some(ProjectRef { id: "p1".into(), stage: "s1".into() });
+        it.people = vec!["c1".into(), "c2".into()];
         upsert(&mut c, &it).unwrap();
         let mut got = all(&c).unwrap();
         assert_eq!(got.len(), 1);
@@ -272,6 +312,28 @@ mod tests {
         c.execute_batch("ALTER TABLE item DROP COLUMN images").unwrap();
         prepare(&c).unwrap();
         assert_eq!(all(&c).unwrap(), vec![item("a", "Old", "note")]);
+    }
+
+    #[test]
+    fn database_from_before_projects_keeps_everything_and_accepts_projects() {
+        let mut c = Connection::open_in_memory().unwrap();
+        c.execute_batch(include_str!("../../db/schema-before-projects.sql")).unwrap();
+        c.execute_batch(
+            "INSERT INTO item(id,type,title,body_md,space_id,created_at,updated_at) VALUES ('a','note','Old','note','studies','2026-12-18T10:00:00Z','2026-12-18T10:00:00Z');
+             INSERT INTO record VALUES ('d','deal','{}','1');",
+        ).unwrap();
+        let deal = Record { id: "d".into(), kind: "deal".into(), json: "{}".into(), updated_at: "1".into() };
+        let project = Record { id: "p".into(), kind: "project".into(), json: "{}".into(), updated_at: "1".into() };
+        assert!(record_upsert(&c, &project).is_err());
+        prepare(&c).unwrap();
+        prepare(&c).unwrap(); // and again, as on the next start
+        assert_eq!(all(&c).unwrap(), vec![item("a", "Old", "note")]);
+        record_upsert(&c, &project).unwrap();
+        assert_eq!(records_all(&c).unwrap(), vec![deal, project]);
+        let mut it = item("a", "Old", "note");
+        it.project = Some(ProjectRef { id: "p".into(), stage: "s".into() });
+        upsert(&mut c, &it).unwrap();
+        assert_eq!(all(&c).unwrap(), vec![it]);
     }
 
     #[test]

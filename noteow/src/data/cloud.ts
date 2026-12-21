@@ -64,7 +64,7 @@ export function startSync(): () => void {
   const soon = () => { clearTimeout(wait); wait = setTimeout(() => void useCloud.getState().sync(), 3000) }
   const offs = [
     useStore.subscribe((a, b) => { if (a.items !== b.items && !a.receiving) soon() }),
-    useBiz.subscribe((a, b) => { if ((a.contacts !== b.contacts || a.deals !== b.deals || a.invoices !== b.invoices || a.profile !== b.profile) && !a.receiving) soon() }),
+    useBiz.subscribe((a, b) => { if ((a.contacts !== b.contacts || a.deals !== b.deals || a.invoices !== b.invoices || a.projects !== b.projects || a.profile !== b.profile) && !a.receiving) soon() }),
   ]
   const tick = setInterval(run, 15_000)
   addEventListener('focus', run); addEventListener('online', run)

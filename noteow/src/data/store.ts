@@ -87,7 +87,7 @@ export const useStore = create<State>((set, get) => {
     setTodo(id, line, p) {
       const it = get().items.find(i => i.id === id); if (!it) return
       if (line !== undefined) return get().update(id, { body: editTask(it.body, line, p) })
-      get().update(id, { ...(p.done !== undefined && { done: p.done }), ...(p.due !== undefined && (p.due ? { dueAt: p.due } : { dueAt: undefined, done: false })) })
+      get().update(id, { ...(p.done !== undefined && { done: p.done }), ...(p.due !== undefined && (p.due ? { dueAt: p.due } : { dueAt: undefined, done: it.project ? it.done : false })) })
     },
     dateTasks(id, before) {
       const it = get().items.find(i => i.id === id), body = it && dateNew(before, it.body, new Date())

@@ -18,13 +18,15 @@ import { Notes } from './pages/Notes'
 import { Editor } from './pages/Editor'
 import { Board } from './pages/Board'
 import { Tasks } from './pages/Tasks'
+import { ProjectBoard, Projects } from './pages/Projects'
+import { projectLabel } from './lib/projects'
 import { Calendar } from './pages/Calendar'
 import { Contacts, blankContact } from './pages/Contacts'
 import { Deals, blankDeal } from './pages/Deals'
 import { InvoiceEditor, Invoices } from './pages/Invoices'
 import { Settings } from './pages/Settings'
 
-const DESK = [['today', 'Today'], ['notes', 'Notes'], ['tasks', 'Tasks'], ['calendar', 'Calendar'], ['board', 'Corkboard']] as const
+const DESK = [['today', 'Today'], ['notes', 'Notes'], ['tasks', 'Tasks'], ['projects', 'Projects'], ['calendar', 'Calendar'], ['board', 'Corkboard']] as const
 const BUSINESS = [['contacts', 'Contacts'], ['deals', 'Deals'], ['invoices', 'Invoices']] as const
 const PAGES = [...DESK, ...BUSINESS, ['settings', 'Settings']] as const
 type Act = { label: string; run: () => void }
@@ -74,9 +76,11 @@ export default function App() {
   const space = page === 'notes' ? SPACES.find(s => s.name === arg)?.name : undefined
   const invoice = page === 'invoices' && arg ? live(biz.invoices).find(i => i.id === arg) : undefined
   const note = page === 'note' ? items.find(i => i.id === arg) : undefined
-  const back = page === 'note' ? 'notes' : page === 'invoices' && arg ? 'invoices' : ''
-  const title = page === 'note' ? 'Note' : invoice ? invoice.number || 'Invoice' : space ?? PAGES.find(p => p[0] === page)![1]
+  const project = page === 'projects' && arg ? live(biz.projects).find(p => p.id === arg) : undefined
+  const back = project ? 'projects' : page === 'note' ? 'notes' : page === 'invoices' && arg ? 'invoices' : ''
+  const title = page === 'note' ? 'Note' : invoice ? invoice.number || 'Invoice' : project ? projectLabel(project) : space ?? PAGES.find(p => p[0] === page)![1]
   const create: Record<string, [string, Base[], () => void]> = {
+    projects: ['New project', biz.projects, () => go('projects/new')],
     contacts: ['New contact', biz.contacts, () => { const c = blankContact(); biz.saveContact(c); go('contacts/' + c.id) }],
     deals: ['New deal', biz.deals, () => { const d = blankDeal(); biz.saveDeal(d); go('deals/' + d.id) }],
     invoices: ['New invoice', biz.invoices, () => go('invoices/' + biz.newInvoice().id)],
@@ -101,8 +105,8 @@ export default function App() {
         <main>
           {saveError && <p role="alert" className="alert">Your last change was not saved: {saveError}. Copy anything important, then restart Noteow.</p>}
           <header className="topbar">
-            {back && <button className="icon-btn" aria-label={`Back to ${back}`} onClick={() => go(back)}><Icon name="left" /></button>}
-            <h1>{title}</h1>{page === 'today' && <span className="sub">{longDate(todayKey())}</span>}{note && <span className="sub">{note.space}</span>}<span className="grow" />
+            {back && <button className="icon-btn" aria-label={note ? 'Back' : `Back to ${back}`} onClick={() => (note && history.length > 1 ? history.back() : go(back))}><Icon name="left" /></button>}
+            <h1 {...dirProps(title)}>{title}</h1>{page === 'today' && <span className="sub">{longDate(todayKey())}</span>}{(note ?? project) && <span className="sub">{(note ?? project)!.space}</span>}<span className="grow" />
             <button className="btn" title="Ctrl+K" onClick={() => setPalette(true)}><Icon name="search" />Search</button>
             {page === 'tasks' && <button className="btn primary" onClick={newTask}>New task</button>}
             {make && live(make[1]).length > 0 && <button className="btn primary" onClick={make[2]}>{make[0]}</button>}
@@ -113,6 +117,7 @@ export default function App() {
             {page === 'note' && <Editor key={arg} id={arg} go={go} />}
             {page === 'board' && <Board focus={arg} go={go} />}
             {page === 'tasks' && <Tasks go={go} say={say} capture={newTask} />}
+            {page === 'projects' && (project ? <ProjectBoard key={project.id} p={project} go={go} say={say} /> : <Projects creating={arg === 'new'} go={go} />)}
             {page === 'calendar' && <Calendar go={go} />}
             {page === 'contacts' && <Contacts id={arg} go={go} say={say} />}
             {page === 'deals' && <Deals id={arg} go={go} say={say} />}
@@ -129,7 +134,7 @@ export default function App() {
           <button role="menuitem" onClick={() => setMenu({ ...menu, moving: true })}><Icon name="folder" />Move to space</button>
           <button role="menuitem" className="danger" onClick={() => { remove(m.id); setMenu(null); say(`Deleted "${labelOf(m).slice(0, 40)}".`, undoRemove) }}><Icon name="trash" />Delete</button></>}
       </div>}
-      {capture > 0 && <Capture key={capture} space={space} onClose={() => setCapture(0)} onSave={d => { const it = add({ type: d.voice ? 'voice' : 'note', title: d.title, body: dateNew('', d.body, new Date()), space: d.space, dueAt: d.dueAt, images: d.images }); setCapture(0); tell(`Saved to ${d.space}.`, { label: 'Open', run: () => go('note/' + it.id) }) }} />}
+      {capture > 0 && <Capture key={capture} space={space ?? project?.space} project={project && !project.finishedAt ? project.id : undefined} onClose={() => setCapture(0)} onSave={d => { const p = live(biz.projects).find(x => x.id === d.project), it = add({ ...(p && { project: { id: p.id, stage: p.stages[0].id } }), type: d.voice ? 'voice' : 'note', title: d.title, body: dateNew('', d.body, new Date()), space: d.space, dueAt: d.dueAt, images: d.images }); setCapture(0); tell(`Saved to ${p ? projectLabel(p) : d.space}.`, { label: 'Open', run: () => go('note/' + it.id) }) }} />}
       {palette && <Palette onClose={() => setPalette(false)} go={k => { setPalette(false); go(k) }} />}
       {hotRec ? <div className="toast" role="status">Listening. Let go to finish.</div>
         : toast && <div className="toast" role="status">{toast.msg}{toast.act && <button onClick={() => { toast.act!.run(); setToast(null) }}>{toast.act.label}</button>}</div>}
@@ -144,6 +149,7 @@ function Palette({ onClose, go }: { onClose: () => void; go: (k: string) => void
     ...PAGES.filter(([, l]) => has(l)).map(([k, l]) => ({ key: k as string, label: l as string, meta: 'Page' })),
     ...(s ? [
       ...useStore.getState().search(q).map(i => ({ key: 'note/' + i.id, label: labelOf(i), meta: i.space as string })),
+      ...live(biz.projects).filter(p => has(p.title, p.goal)).map(p => ({ key: 'projects/' + p.id, label: projectLabel(p), meta: 'Project' })),
       ...live(biz.contacts).filter(c => has(c.name, c.company, c.email)).map(c => ({ key: 'contacts/' + c.id, label: contactLabel(c), meta: 'Contact' })),
       ...live(biz.deals).filter(d => has(d.title, d.next)).map(d => ({ key: 'deals/' + d.id, label: d.title || 'Untitled deal', meta: 'Deal' })),
       ...live(biz.invoices).filter(i => has(i.number, i.billTo.name, i.billTo.company)).map(i => ({ key: 'invoices/' + i.id, label: i.number, meta: 'Invoice' })),

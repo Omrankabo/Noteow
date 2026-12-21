@@ -23,4 +23,6 @@ export interface Item {
   updatedAt: string // ISO
   deletedAt?: string
   images?: Picture[]
+  project?: { id: string; stage: string } // where it sits is worked out in lib/projects.ts
+  people?: string[] // contact ids
 }

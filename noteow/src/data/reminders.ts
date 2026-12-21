@@ -19,14 +19,14 @@ export const saveKeep = (on: boolean) => call<void>('meta_set', { key: KEEP, val
 export const testReminder = () => call<void>('reminder_test')
 
 async function send() {
-  const prefs = await loadPrefs(), { deals, invoices } = useBiz.getState(), today = todayKey()
-  await call('reminders_set', { list: plan(agendaOf(useStore.getState().items, deals, invoices, today), today, prefs) })
+  const prefs = await loadPrefs(), { deals, invoices, projects } = useBiz.getState(), today = todayKey()
+  await call('reminders_set', { list: plan(agendaOf(useStore.getState().items, deals, invoices, projects, today), today, prefs) })
 }
 export function startReminders(): () => void {
   if (!isDesktop) return () => {}
   let wait: ReturnType<typeof setTimeout> | undefined
   const soon = () => { clearTimeout(wait); wait = setTimeout(() => void send().catch(e => console.error('reminders', e)), 1000) }
-  const offs = [useStore.subscribe((a, b) => { if (a.items !== b.items) soon() }), useBiz.subscribe((a, b) => { if (a.deals !== b.deals || a.invoices !== b.invoices) soon() })]
+  const offs = [useStore.subscribe((a, b) => { if (a.items !== b.items) soon() }), useBiz.subscribe((a, b) => { if (a.deals !== b.deals || a.invoices !== b.invoices || a.projects !== b.projects) soon() })]
   const tick = setInterval(soon, 30 * 60_000) // a new day moves unfinished things to today
   soon()
   return () => { offs.forEach(f => f()); clearInterval(tick); clearTimeout(wait) }

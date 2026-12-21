@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS item (
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL,
   deleted_at  TEXT,
-  images      TEXT NOT NULL DEFAULT '[]' -- [{id, mime}]; files are in image_file
+  images      TEXT NOT NULL DEFAULT '[]', -- [{id, mime}]; files are in image_file
+  project     TEXT,                       -- {id, stage}; the project is a record
+  people      TEXT NOT NULL DEFAULT '[]'  -- contact ids
 );
 CREATE INDEX IF NOT EXISTS item_created ON item(created_at);
 CREATE INDEX IF NOT EXISTS item_due ON item(due_at);
@@ -33,11 +35,11 @@ CREATE TABLE IF NOT EXISTS meta (
   value TEXT NOT NULL
 );
 
--- Contacts, deals, invoices and the business profile. One row per record, fields kept as JSON
+-- Contacts, deals, invoices, projects and the business profile. One row per record, fields kept as JSON
 -- (shapes in src/lib/business.ts) so they sync the same way and can gain fields without migrations.
 CREATE TABLE IF NOT EXISTS record (
   id         TEXT PRIMARY KEY,
-  kind       TEXT NOT NULL CHECK (kind IN ('contact','deal','invoice','profile')),
+  kind       TEXT NOT NULL CHECK (kind IN ('contact','deal','invoice','profile','project')),
   json       TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

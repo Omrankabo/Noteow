@@ -3,12 +3,14 @@ import { whenInNote } from '../lib/tasks'
 import type { Picture, SpaceName } from '../lib/types'
 import { isDesktop } from '../data/storage'
 import { friendly, onVoice, voiceStart, voiceStop } from '../lib/voice'
+import { live, useBiz } from '../data/business'
+import { projectLabel } from '../lib/projects'
 import { DuePicker, Modal, SpacePicker } from './form'
 import { LinkArea, type LinkAreaHandle } from './LinkArea'
 import { Pictures, useAddPictures } from './Pictures'
 import { Icon, dirProps } from './ui'
 
-export interface Draft { body: string; title: string; titled: boolean; space: SpaceName; dueAt?: string; voice?: boolean; images?: Picture[] }
+export interface Draft { body: string; title: string; titled: boolean; space: SpaceName; dueAt?: string; voice?: boolean; images?: Picture[]; project?: string }
 const blank = (): Draft => ({ body: '', title: '', titled: false, space: 'Studies' })
 const withText = (d: Draft, text: string): Draft => ({ ...d, body: [d.body.trimEnd(), text.trim()].filter(Boolean).join('\n'), voice: true })
 // Closing with Esc or a stray click keeps what you wrote; it is back the next time Capture opens.
@@ -18,8 +20,9 @@ export const addTask = () => { kept = { ...kept, body: kept.body.trim() ? `${kep
 /** Adds text spoken through the system-wide hotkey to the waiting draft. */
 export const addSpoken = (text: string) => { kept = withText(kept, text) }
 
-export function Capture({ space, onClose, onSave }: { space?: SpaceName; onClose: () => void; onSave: (d: Draft) => void }) {
-  const [d, setD] = useState<Draft>(() => (kept.body || kept.title || kept.images?.length ? kept : { ...blank(), space: space ?? kept.space }))
+export function Capture({ space, project, onClose, onSave }: { space?: SpaceName; project?: string; onClose: () => void; onSave: (d: Draft) => void }) {
+  const [d, setD] = useState<Draft>(() => (kept.body || kept.title || kept.images?.length ? kept : { ...blank(), space: space ?? kept.space, project }))
+  const projects = live(useBiz(s => s.projects)).filter(p => !p.finishedAt)
   const [phase, setPhase] = useState<'idle' | 'rec' | 'work'>('idle'), [level, setLevel] = useState(0), [err, setErr] = useState('')
   const now = useRef(d), rec = useRef(false)
   const body = useRef<LinkAreaHandle>(null), title = useRef<HTMLInputElement>(null)
@@ -50,6 +53,7 @@ export function Capture({ space, onClose, onSave }: { space?: SpaceName; onClose
         </div>
         <SpacePicker value={d.space} onChange={s => set({ space: s })} />
         <DuePicker found={whenInNote(`${d.title}\n${d.body}`, new Date())} value={d.dueAt} onChange={v => set({ dueAt: v })} />
+        {projects.length > 0 && <label className="inline">Project <select className="field" value={projects.some(p => p.id === d.project) ? d.project : ''} onChange={e => { const p = projects.find(x => x.id === e.target.value); set({ project: p?.id, space: p?.space ?? d.space }) }}><option value="">None</option>{projects.map(p => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}</select></label>}
         {pics.error}
         {err && <p className="late" role="alert">{err}</p>}
         <div className="row">

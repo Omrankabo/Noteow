@@ -12,7 +12,7 @@ The user's "Return Slip" logo and Today study are a reference for mood, palette 
 
 | Where | What |
 |---|---|
-| Left rail | Capture (always in the same place), then Today, Notes, Calendar, then Spaces, then Business, then Settings |
+| Left rail | Capture (always in the same place), then Today, Notes, Tasks, Projects, Calendar and Corkboard, then Spaces, then Business, then Settings |
 | Top bar | Page name, Search, and one "New …" button on Contacts, Deals and Invoices |
 | Today | Your day on the left (notes, deal next steps, invoices due). Pinned notes, forgotten notes and new captures on the right |
 
@@ -33,6 +33,10 @@ A link in a note has a violet wash behind it; a link to a missing note has only 
 ## Tasks
 
 One row per task: checkbox, words, the note it came from, and its date on the right. No cards and no priority colours; only a late date is red. Business dates stay on Today and the Calendar, not on the Tasks page.
+
+## Projects
+
+Project cards are small sticky notes in the colour of their space, because they are notes. Deal cards stay plain sheets. Each stage has "Add a note" except the last. Cards are ordered by date, then by age. "Finish project" appears only when every note is finished.
 
 ## Colour
 
